@@ -141,7 +141,7 @@ function mountExpenses(root,{record,people,commit,lang='ar',canEdit=false}){
  const creditors=creditorTotals135(store.list());
  const summary=el('section');summary.className='creditorSummary135';summary.append(el('h3',t('حسابات الدائنين','Creditor accounts')));
  const totals=[0,0,0];for(const [id,v] of creditors){v.forEach((n,i)=>totals[i]+=n);const card=el('div');card.append(el('strong',name(id)));for(const [i,label] of [t('المستحق','Due'),t('المسدد','Paid'),t('المتبقي','Remaining')].entries())card.append(el('p',label+' : '+money(v[i])));summary.append(card);}
- summary.append(el('p',t('إجمالي المتبقي للدائنين','Total outstanding to creditors')+' : '+money(totals[2])));root.append(summary);
+ const totalBox=el('div');totalBox.append(el('strong',t('إجمالي حسابات الدائنين','Total creditor accounts')));for(const [i,label] of [t('إجمالي المستحق','Total due'),t('إجمالي المسدد','Total paid'),t('إجمالي المتبقي','Total remaining')].entries())totalBox.append(el('p',label+' : '+money(totals[i])));summary.append(totalBox);root.append(summary);
  if(editable)root.append(button(t('إضافة عملية','Add expense'),()=>form()));
  for(const x of store.list()){
  const box=el('section');box.append(el('h3',x.description),el('p',x.date+' · '+name(x.payerId)+' · '+money(x.cents)));
@@ -386,6 +386,7 @@ function creditorTotals135(list){
 }
 function creditorReport135(r,list){
  const rows=[...creditorTotals135(list)].map(([id,v])=>[r.p.find(p=>p.id===id)?.name||db.people.find(p=>p.id===id)?.name||id,...v.map(n=>money(n/100))]);
+ if(rows.length){const sums=[0,0,0];for(const v of creditorTotals135(list).values())v.forEach((n,i)=>sums[i]+=n);rows.push([t('الإجمالي','Total'),...sums.map(n=>money(n/100))]);}
  return rows.length?'<h3>'+t('حسابات الدائنين','Creditor accounts')+'</h3>'+reportTable([t('الدائن','Creditor'),t('المستحق','Due'),t('المسدد','Paid'),t('المتبقي','Balance')],rows):'';
 }
 function expenseFinancial134(r){
