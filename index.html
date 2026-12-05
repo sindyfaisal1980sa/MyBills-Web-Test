@@ -144,6 +144,11 @@ function mountExpenses(root,{record,people,commit,lang='ar',canEdit=false}){
  for(const b of x.balances){
  const row=el('p',name(b.memberId)+' · '+t('المستحق','Due')+' '+money(b.due)+' · '+t('المسدد','Paid')+' '+money(b.paid)+' · '+t('المتبقي','Remaining')+' '+money(b.remaining));
  if(editable&&b.remaining>0)row.append(button(t('سداد','Pay'),()=>{const v=prompt(t('مبلغ السداد','Payment amount'));if(v===null)return;mutate(()=>store.pay({id:crypto.randomUUID(),expenseId:x.id,memberId:b.memberId,cents:Math.round(Number(v)*100),date:today()}));}));
+ for(const p of (record.expenseLedger?.payments||[]).filter(p=>p.expenseId===x.id&&p.memberId===b.memberId)){
+ const line=el('p',p.date+' · '+money(p.cents));
+ if(editable)line.append(button(t('حذف السداد','Delete payment'),()=>{if(confirm(t('حذف السداد؟','Delete payment?')))mutate(()=>store.removePayment(p.id));}));
+ row.append(line);
+ }
  box.append(row);
  }
  if(editable){box.append(button(t('تعديل','Edit'),()=>form(x)),button(t('حذف','Delete'),()=>{if(confirm(t('حذف العملية؟','Delete expense?')))mutate(()=>store.remove(x.id));}));}
@@ -152,7 +157,7 @@ function mountExpenses(root,{record,people,commit,lang='ar',canEdit=false}){
  }
  function today(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
  function button(label,fn){const b=el('button',label);b.type='button';b.onclick=fn;return b;}
- async function mutate(fn){const old=record.expenseLedger;try{fn();if(await commit()===false)throw Error(t('تعذر الحفظ','Save failed'));render();}catch(e){record.expenseLedger=old;alert(e.message);}}
+ let saving=false;async function mutate(fn){if(saving)return;saving=true;const old=record.expenseLedger;try{fn();if(await commit()===false)throw Error(t('تعذر الحفظ','Save failed'));render();}catch(e){record.expenseLedger=old;alert(e.message);}finally{saving=false;}}
  function form(x){
  const f=el('section'),desc=el('input'),amount=el('input'),date=el('input'),kind=el('select'),payer=el('select');
  desc.placeholder=t('وصف العملية','Description');desc.value=x?.description||'';amount.type='number';amount.min='0.01';amount.step='0.01';amount.value=x?x.cents/100:'';date.type='date';date.value=x?.date||today();
