@@ -148,10 +148,10 @@ function mountExpenses(root,{record,people,commit,lang='ar',canEdit=false}){
  const box=el('section');box.append(el('h3',x.description),el('p',x.date+' · '+name(x.payerId)+' · '+money(x.cents)));
  for(const b of x.balances){
  const row=el('p',name(b.memberId)+' · '+t('المستحق','Due')+' '+money(b.due)+' · '+t('المسدد','Paid')+' '+money(b.paid)+' · '+t('المتبقي','Remaining')+' '+money(b.remaining));
- if(editable&&b.remaining>0)row.append(button(t('سداد','Pay'),()=>{const v=prompt(t('مبلغ السداد','Payment amount'));if(v===null)return;mutate(()=>store.pay({id:crypto.randomUUID(),expenseId:x.id,memberId:b.memberId,cents:Math.round(Number(v)*100),date:today()}));}));
+ if(editable&&b.remaining>0)row.append(button(t('سداد','Pay'),()=>paymentForm(x,b)));
  for(const p of (record.expenseLedger?.payments||[]).filter(p=>p.expenseId===x.id&&p.memberId===b.memberId)){
  const line=el('p',p.date+' · '+money(p.cents));
- if(editable)line.append(button(t('تعديل السداد','Edit payment'),()=>{const amount=prompt(t('مبلغ السداد','Payment amount'),String(p.cents/100));if(amount===null)return;const date=prompt(t('تاريخ السداد (YYYY-MM-DD)','Payment date (YYYY-MM-DD)'),p.date);if(date===null)return;mutate(()=>store.editPayment(p.id,Math.round(Number(amount)*100),date));}));
+ if(editable)line.append(button(t('تعديل السداد','Edit payment'),()=>paymentForm(x,b,p)));
  if(editable)line.append(button(t('حذف السداد','Delete payment'),()=>{if(confirm(t('حذف السداد؟','Delete payment?')))mutate(()=>store.removePayment(p.id));}));
  row.append(line);
  }
@@ -161,9 +161,15 @@ function mountExpenses(root,{record,people,commit,lang='ar',canEdit=false}){
  root.append(box);
  }
  }
+ function paymentForm(x,b,p=null){
+ const d=el('dialog');d.className='billchoice creditorPayment135';const f=el('form');const amount=el('input'),date=el('input');amount.type='number';amount.min='0.01';amount.step='0.01';amount.max=String((b.remaining+(p?.cents||0))/100);amount.required=true;amount.value=p?String(p.cents/100):'';date.type='date';date.required=true;date.value=p?.date||today();
+ const al=el('label',t('مبلغ السداد','Payment amount'));al.append(amount);const dl=el('label',t('تاريخ السداد','Payment date'));dl.append(date);const save=el('button',t('حفظ','Save'));save.type='submit';f.append(el('h3',p?t('تعديل السداد','Edit payment'):t('تسجيل السداد','Record payment')),el('p',x.description+' · '+name(b.memberId)),el('p',t('الحد المتاح','Available amount')+' : '+money(b.remaining+(p?.cents||0))),al,dl,save,button(t('إلغاء','Cancel'),()=>d.close()));
+ f.onsubmit=async ev=>{ev.preventDefault();if(!f.reportValidity()||saving)return;save.disabled=true;try{const cents=Math.round(Number(amount.value)*100);const ok=await mutate(()=>p?store.editPayment(p.id,cents,date.value):store.pay({id:crypto.randomUUID(),expenseId:x.id,memberId:b.memberId,cents,date:date.value}));if(ok)d.close();}finally{save.disabled=false;}};
+ d.append(f);document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
+ }
  function today(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
  function button(label,fn){const b=el('button',label);b.type='button';b.onclick=fn;return b;}
- let saving=false;async function mutate(fn){if(saving)return;saving=true;const old=record.expenseLedger;try{fn();if(await commit()===false)throw Error(t('تعذر الحفظ','Save failed'));render();}catch(e){record.expenseLedger=old;alert(e.message);}finally{saving=false;}}
+ let saving=false;async function mutate(fn){if(saving)return;saving=true;const old=record.expenseLedger;try{fn();if(await commit()===false)throw Error(t('تعذر الحفظ','Save failed'));render();return true;}catch(e){record.expenseLedger=old;alert(e.message);return false;}finally{saving=false;}}
  function form(x){
  const f=el('section'),desc=el('input'),amount=el('input'),date=el('input'),kind=el('select'),payer=el('select');
  desc.placeholder=t('وصف العملية','Description');desc.value=x?.description||'';amount.type='number';amount.min='0.01';amount.step='0.01';amount.value=x?x.cents/100:'';date.type='date';date.value=x?.date||today();
@@ -672,4 +678,4 @@ window.webBillPreview=preview;
 <style>.webEntryActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;margin:6px 0}.webEntryActions a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px;border-radius:8px;background:#142c46;color:white!important;text-decoration:none;font-weight:600;text-align:center;box-sizing:border-box}.webEntryActions .apk{grid-column:1/-1}</style><script>
 (function(){const original=render;render=function(){original();const login=document.querySelector('section.login444');if(!login||login.querySelector('.webEntryActions'))return;const group=document.createElement('div');group.className='webEntryActions';function link(label,url,cls){const a=document.createElement('a');a.textContent=label;a.href=url;a.className=cls||'';group.append(a);return a}link(t('تسجيل مشترك جديد','New subscriber registration'),'./registration.html?stage=register');link(t('موافقة الإدارة','Administration approval'),'./registration.html?stage=approval');const apk=link(t('تحميل تطبيق الجوال 1.10.34','Download Android app 1.10.34'),'./app-debug-1-10-34.apk','apk');apk.download='app-debug-1-10-34.apk';login.append(group);};render();const hash=location.hash,p=new URLSearchParams(hash.slice(1));if(p.get('type')==='recovery')location.replace('./recovery.html'+hash);else if(p.has('access_token'))location.replace('./registration.html?stage=approval'+hash);})();
 </script>
-<style>.creditorSummary135{border:1px solid #ccd5df;border-radius:12px;padding:12px;margin:8px 0}.creditorSummary135>div{border-bottom:1px solid #ccd5df;padding:8px 0}.creditorSummary135 p{margin:4px 0}.creditorSummary135 h3{margin:4px 0 10px}</style>
+<style>.creditorSummary135{border:1px solid #ccd5df;border-radius:12px;padding:12px;margin:8px 0}.creditorSummary135>div{border-bottom:1px solid #ccd5df;padding:8px 0}.creditorSummary135 p{margin:4px 0}.creditorSummary135 h3{margin:4px 0 10px}</style><style>.creditorPayment135 form{display:grid;gap:10px}.creditorPayment135 label{display:grid;gap:4px}.creditorPayment135 input{width:100%;box-sizing:border-box}</style>
