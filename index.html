@@ -225,7 +225,7 @@ function subscriberExpenses134(){
  line(t('التاريخ','Date'),x.date);line(t('المستحق','Due'),money(x.due));line(t('المسدد','Paid'),money(x.paid));line(t('المتبقي','Balance'),money(x.remaining));
  if(x.isPayer&&x.reimbursement){line(t('المستحق للاسترداد','Reimbursement due'),money(x.reimbursement.due));line(t('المسترد','Reimbursed'),money(x.reimbursement.paid));line(t('المتبقي للاسترداد','Remaining reimbursement'),money(x.reimbursement.remaining));}
  for(const v of x.payments||[])line(t('سداد','Payment'),v.date+' · '+money(v.amount));
- if(subscriberData.permissions.expenseAttachments&&x.attachment){line(t('المرفق','Attachment'),x.attachment.filename);const add=(label,print)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>subscriberExpenseOpen135(x.id,print);p.append(b);};add(t('مشاهدة المرفق','View attachment'),false);if(subscriberData.permissions.print)add(t('طباعة المرفق','Print attachment'),true);}
+ if(subscriberData.permissions.expenseAttachments&&x.attachment){line(t('المرفق','Attachment'),x.attachment.filename);const add=(label,print)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>subscriberExpenseOpen135(x.id,print);p.append(b);};if(subscriberData.permissions.print||window.NativeFiles?.originalRestricted){add(t('مشاهدة المرفق','View attachment'),false);}else{line(t('المعاينة المقيدة متاحة عبر تطبيق الجوال الداعم لها','Restricted preview is available in the supported mobile app'),'');}if(subscriberData.permissions.print)add(t('طباعة المرفق','Print attachment'),true);}
  box.append(p);
  }
  if(!rows.length){const p=document.createElement('p');p.textContent=t('لا توجد عمليات منشورة لهذا الشهر','No published expenses for this month');box.append(p);}
