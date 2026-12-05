@@ -123,6 +123,7 @@ function expenseStore(record){
  if(!e||!p.id||s.payments.some(x=>x.id===p.id)||!e.shares.some(x=>x.memberId===p.memberId&&x.memberId!==e.payerId)||!Number.isSafeInteger(p.cents)||p.cents<=0||!/^\d{4}-\d{2}-\d{2}$/.test(p.date))throw Error('Invalid payment');
  const payments=[...s.payments,{...p}];expenseBalances(e,payments);write({...s,payments});
  },
+ editPayment(id,cents,date){const s=read(),p=s.payments.find(v=>v.id===id);if(!p||!Number.isSafeInteger(cents)||cents<=0||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('Invalid payment');const e=s.expenses.find(v=>v.id===p.expenseId);if(!e)throw Error('Missing expense');const payments=s.payments.map(v=>v.id===id?{...v,cents,date}:v);expenseBalances(e,payments);write({...s,payments});},
  removePayment(id){const s=read();write({...s,payments:s.payments.filter(p=>p.id!==id)});},
  summary(memberId){return this.list().flatMap(e=>e.balances.filter(b=>b.memberId===memberId).map(b=>({...b,expenseId:e.id,kind:e.kind,payerId:e.payerId,description:e.description}))); }
  };
@@ -150,6 +151,7 @@ function mountExpenses(root,{record,people,commit,lang='ar',canEdit=false}){
  if(editable&&b.remaining>0)row.append(button(t('سداد','Pay'),()=>{const v=prompt(t('مبلغ السداد','Payment amount'));if(v===null)return;mutate(()=>store.pay({id:crypto.randomUUID(),expenseId:x.id,memberId:b.memberId,cents:Math.round(Number(v)*100),date:today()}));}));
  for(const p of (record.expenseLedger?.payments||[]).filter(p=>p.expenseId===x.id&&p.memberId===b.memberId)){
  const line=el('p',p.date+' · '+money(p.cents));
+ if(editable)line.append(button(t('تعديل السداد','Edit payment'),()=>{const amount=prompt(t('مبلغ السداد','Payment amount'),String(p.cents/100));if(amount===null)return;const date=prompt(t('تاريخ السداد (YYYY-MM-DD)','Payment date (YYYY-MM-DD)'),p.date);if(date===null)return;mutate(()=>store.editPayment(p.id,Math.round(Number(amount)*100),date));}));
  if(editable)line.append(button(t('حذف السداد','Delete payment'),()=>{if(confirm(t('حذف السداد؟','Delete payment?')))mutate(()=>store.removePayment(p.id));}));
  row.append(line);
  }
