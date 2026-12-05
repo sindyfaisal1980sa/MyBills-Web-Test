@@ -178,11 +178,13 @@ function expenseEntry134(){
  b.onclick=()=>{
  if(role!=='admin'||busy)return;
  const selectedMonth=month, original=record(), draft=JSON.parse(JSON.stringify(original));
+ let baseline=JSON.stringify(original.expenseLedger??null);
  const d=document.createElement('dialog');d.className='billchoice';const panel=document.createElement('div');
  const close=document.createElement('button');close.textContent=t('إغلاق','Close');close.onclick=()=>d.close();d.append(close,panel);document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});
  mountExpenses(panel,{record:draft,people:db.people.map(p=>({...p,contributorOnly:p.floor==='contributor'})),lang,canEdit:!original.closed&&(!cloudSession||cloudSession.member?.can_edit===true),commit:async()=>{
  if(role!=='admin'||busy||month!==selectedMonth||record().closed||(cloudSession&&cloudSession.member?.can_edit!==true))return false;
- return change(()=>{mutable().expenseLedger=JSON.parse(JSON.stringify(draft.expenseLedger));});
+ if(JSON.stringify(record().expenseLedger??null)!==baseline){alert(t('تغيرت البيانات، أغلق النافذة وأعد فتحها','Data changed; close and reopen this window'));return false;}
+ const ok=await change(()=>{mutable().expenseLedger=JSON.parse(JSON.stringify(draft.expenseLedger));});if(ok)baseline=JSON.stringify(draft.expenseLedger??null);return ok;
  }});
  d.showModal();
  };root.append(b);
