@@ -195,6 +195,24 @@ function mountExpenses(root,{record,people,commit,lang='ar',canEdit=false}){
  render();
 }
 
+async function subscriberExpenseOpen135(expenseId,print=false){
+ const a=subscriberSession,m=month,permitted=()=>subscriberSession===a&&month===m&&subscriberData?.permissions?.read&&subscriberData?.permissions?.expenseAttachments&&(!print||subscriberData?.permissions?.print);
+ const lookup=()=>subscriberData?.months?.[m]?.expenses?.find(x=>x.id===expenseId)?.attachment;
+ const b=lookup();if(!a||!permitted()||!b||!/^[a-f0-9]{64}$/.test(b.key)||!/^(application\/pdf|image\/(png|jpeg|webp))$/.test(b.mime))return;
+ try{
+ const canPrint=!!subscriberData.permissions.print;
+ if(!canPrint&&!window.NativeFiles?.originalRestricted)throw Error(t('المعاينة دون صلاحية الطباعة تتطلب التطبيق الداعم للعرض المقيد','Preview without print permission requires the restricted-view app'));
+ const res=await cloudRequest('/storage/v1/object/authenticated/mb-member-files/'+a.id+'/expenses/'+b.key,{},a.token);
+ const bytes=new Uint8Array(await res.arrayBuffer());
+ if(!permitted()||lookup()?.key!==b.key||(!subscriberData.permissions.print&&!window.NativeFiles?.originalRestricted))return;
+ if(bytes.length>5242880)throw Error('Attachment exceeds limit');
+ const data='data:'+b.mime+';base64,'+bytes64(bytes),allowPrint=!!subscriberData.permissions.print;
+ if(window.NativeFiles?.originalRestricted)return NativeFiles.originalRestricted(b.filename,data,print,allowPrint);
+ if(!allowPrint)return;
+ if(window.NativeFiles?.original)return NativeFiles.original(b.filename,data,print);
+ return window.webBillPreview(b.filename,data,print);
+ }catch(err){alert(err.message)}
+}
 function subscriberExpenses134(){
  if(!subscriberSession||!subscriberData?.permissions?.read||tab!==0)return;
  const root=document.querySelector('.homecontrols')||document.querySelector('#app > section');if(!root||root.querySelector('.subscriberExpense134'))return;
@@ -206,7 +224,9 @@ function subscriberExpenses134(){
  const line=(label,value)=>{const n=document.createElement('p');n.textContent=label+' '+value;p.append(n);};
  line(t('التاريخ','Date'),x.date);line(t('المستحق','Due'),money(x.due));line(t('المسدد','Paid'),money(x.paid));line(t('المتبقي','Balance'),money(x.remaining));
  if(x.isPayer&&x.reimbursement){line(t('المستحق للاسترداد','Reimbursement due'),money(x.reimbursement.due));line(t('المسترد','Reimbursed'),money(x.reimbursement.paid));line(t('المتبقي للاسترداد','Remaining reimbursement'),money(x.reimbursement.remaining));}
- for(const v of x.payments||[])line(t('سداد','Payment'),v.date+' · '+money(v.amount));box.append(p);
+ for(const v of x.payments||[])line(t('سداد','Payment'),v.date+' · '+money(v.amount));
+ if(subscriberData.permissions.expenseAttachments&&x.attachment){line(t('المرفق','Attachment'),x.attachment.filename);const add=(label,print)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>subscriberExpenseOpen135(x.id,print);p.append(b);};add(t('مشاهدة المرفق','View attachment'),false);if(subscriberData.permissions.print)add(t('طباعة المرفق','Print attachment'),true);}
+ box.append(p);
  }
  if(!rows.length){const p=document.createElement('p');p.textContent=t('لا توجد عمليات منشورة لهذا الشهر','No published expenses for this month');box.append(p);}
  root.append(box);
