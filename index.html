@@ -138,6 +138,10 @@ function mountExpenses(root,{record,people,commit,lang='ar',canEdit=false}){
  const editable=canEdit&&!record.closed;
  function render(){
  root.replaceChildren(el('h2',t('الإصلاحات والمساهمات','Repairs and contributions')));
+ const creditors=new Map();for(const x of store.list()){const v=creditors.get(x.payerId)||[0,0,0];for(const b of x.balances){v[0]+=b.due;v[1]+=b.paid;v[2]+=b.remaining;}creditors.set(x.payerId,v);}
+ const summary=el('section');summary.className='creditorSummary135';summary.append(el('h3',t('حسابات الدائنين','Creditor accounts')));
+ const totals=[0,0,0];for(const [id,v] of creditors){v.forEach((n,i)=>totals[i]+=n);const card=el('div');card.append(el('strong',name(id)));for(const [i,label] of [t('المستحق','Due'),t('المسدد','Paid'),t('المتبقي','Remaining')].entries())card.append(el('p',label+' : '+money(v[i])));summary.append(card);}
+ summary.append(el('p',t('إجمالي المتبقي للدائنين','Total outstanding to creditors')+' : '+money(totals[2])));root.append(summary);
  if(editable)root.append(button(t('إضافة عملية','Add expense'),()=>form()));
  for(const x of store.list()){
  const box=el('section');box.append(el('h3',x.description),el('p',x.date+' · '+name(x.payerId)+' · '+money(x.cents)));
@@ -658,3 +662,4 @@ window.webBillPreview=preview;
 <style>.webEntryActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;margin:6px 0}.webEntryActions a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px;border-radius:8px;background:#142c46;color:white!important;text-decoration:none;font-weight:600;text-align:center;box-sizing:border-box}.webEntryActions .apk{grid-column:1/-1}</style><script>
 (function(){const original=render;render=function(){original();const login=document.querySelector('section.login444');if(!login||login.querySelector('.webEntryActions'))return;const group=document.createElement('div');group.className='webEntryActions';function link(label,url,cls){const a=document.createElement('a');a.textContent=label;a.href=url;a.className=cls||'';group.append(a);return a}link(t('تسجيل مشترك جديد','New subscriber registration'),'./registration.html?stage=register');link(t('موافقة الإدارة','Administration approval'),'./registration.html?stage=approval');const apk=link(t('تحميل تطبيق الجوال 1.10.34','Download Android app 1.10.34'),'./app-debug-1-10-34.apk','apk');apk.download='app-debug-1-10-34.apk';login.append(group);};render();const hash=location.hash,p=new URLSearchParams(hash.slice(1));if(p.get('type')==='recovery')location.replace('./recovery.html'+hash);else if(p.has('access_token'))location.replace('./registration.html?stage=approval'+hash);})();
 </script>
+<style>.creditorSummary135{border:1px solid #ccd5df;border-radius:12px;padding:12px;margin:8px 0}.creditorSummary135>div{border-bottom:1px solid #ccd5df;padding:8px 0}.creditorSummary135 p{margin:4px 0}.creditorSummary135 h3{margin:4px 0 10px}</style>
