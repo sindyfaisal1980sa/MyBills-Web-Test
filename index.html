@@ -77,7 +77,23 @@ async function chat126Open(){
  }catch(err){status(err.message)}
 }
 
-function render(){document.querySelector(".admin462")?.remove();renderBase();if(role==='guest')return;navSetup();themeTools();archiveTools();cloudTools();subscriberAdminTools();registrationTools();compactHome();localRecoveryTools470();guestAdminTools107();layout120();chat126Button();let h=document.querySelector("header");if(h&&!h.querySelector(".buildversion")){let v=document.createElement("small");v.className="buildversion";v.textContent=" · v1.10.31";h.append(v)}}let guest107=null, guestEpoch107=0;
+function subscriberExpenses134(){
+ if(!subscriberSession||!subscriberData?.permissions?.read||tab!==0)return;
+ const root=document.querySelector('.homecontrols')||document.querySelector('#app > section');if(!root||root.querySelector('.subscriberExpense134'))return;
+ const rows=subscriberData.months?.[month]?.expenses||[];
+ const box=document.createElement('details');box.className='subscriberExpense134';
+ const title=document.createElement('summary');title.textContent=t('الإصلاحات والمساهمات','Repairs and contributions');box.append(title);
+ for(const x of rows){
+ const p=document.createElement('section'),h=document.createElement('h3');h.textContent=x.description;p.append(h);
+ const line=(label,value)=>{const n=document.createElement('p');n.textContent=label+' '+value;p.append(n);};
+ line(t('التاريخ','Date'),x.date);line(t('المستحق','Due'),money(x.due));line(t('المسدد','Paid'),money(x.paid));line(t('المتبقي','Balance'),money(x.remaining));
+ if(x.isPayer&&x.reimbursement){line(t('المستحق للاسترداد','Reimbursement due'),money(x.reimbursement.due));line(t('المسترد','Reimbursed'),money(x.reimbursement.paid));line(t('المتبقي للاسترداد','Remaining reimbursement'),money(x.reimbursement.remaining));}
+ for(const v of x.payments||[])line(t('سداد','Payment'),v.date+' · '+money(v.amount));box.append(p);
+ }
+ if(!rows.length){const p=document.createElement('p');p.textContent=t('لا توجد عمليات منشورة لهذا الشهر','No published expenses for this month');box.append(p);}
+ root.append(box);
+}
+function render(){document.querySelector(".admin462")?.remove();renderBase();if(role==='guest')return;navSetup();themeTools();archiveTools();cloudTools();subscriberAdminTools();registrationTools();compactHome();localRecoveryTools470();guestAdminTools107();layout120();subscriberExpenses134();chat126Button();let h=document.querySelector("header");if(h&&!h.querySelector(".buildversion")){let v=document.createElement("small");v.className="buildversion";v.textContent=" · v1.10.31";h.append(v)}}let guest107=null, guestEpoch107=0;
 function guestLogin1104(){guestEpoch107++;guest107=null;cloudSession=null;subscriberSession=null;subscriberData=null;role='guest';who='';tab=0;render()}
 async function guestRpc107(name,body,token){let res=await cloudRequest('/rest/v1/rpc/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},token);let raw=await res.text();if(!raw.trim()){if(name==='mb_submit_guest_request')return null;throw Error(name+': empty response')}return JSON.parse(raw)}
 let guestLoginBusy126=false;
