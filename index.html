@@ -119,7 +119,8 @@ function openContributor57(initial=null){
   });
  };
  close.onclick=()=>d.close();d.onclose=()=>{pw.value='';d.remove();};
- document.body.append(d);d.showModal();
+ if(typeof mountWebContributor==='function')mountWebContributor(d,initial);
+ else {document.body.append(d);d.showModal();}
  if(initial){mail.value=initial.email||'';if(initial.error)msg(t('تم تأكيد البريد، لكن تعذر إرسال الطلب. سجّل الدخول ثم اضغط «موافقة الإدارة».','Email confirmed, but the request was not submitted. Sign in and choose Administration approval.'));else showRow(initial);}
 }
 async function routeSignup57(hash,token){
@@ -1646,7 +1647,7 @@ function mb65PrintPages(pages){
  frame.onload=()=>{const w=frame.contentWindow;w.addEventListener('afterprint',()=>frame.remove(),{once:true});w.focus();w.print();setTimeout(()=>frame.remove(),300000);};
  frame.srcdoc=output;document.body.append(frame);
 }
-function mb65ReportPreview(source,withStamp,fallback){
+function mb65ReportPreview(source,withStamp,fallback,direct=false){
  const owner=who;if(!mb65CanEdit(owner))return fallback();
  mb65EnsureStyle();
  const d=document.createElement('dialog');d.className='mb65-dialog';
@@ -1657,7 +1658,7 @@ function mb65ReportPreview(source,withStamp,fallback){
  d.showModal();
  let pages,zoom=1,auto=true,stampOn=Boolean(withStamp),placing=false,overlay=null,drag=null;
  try{pages=mb65Pages(source,paperHost,owner)}catch(_){
-  d.close();alert(t('هذا التقرير يحتوي قسمًا أكبر من صفحة. سيفتح العرض المعتاد.','This report has a section larger than one page. Opening the regular preview.'));return fallback();
+  d.close();if(direct)return fallback();alert(t('هذا التقرير يحتوي قسمًا أكبر من صفحة. سيفتح العرض المعتاد.','This report has a section larger than one page. Opening the regular preview.'));return fallback();
  }
  const last=pages.length-1;let pos={page:last,x:.91,y:.94};
  function fit(){if(auto){zoom=Math.min(1,Math.max(.2,(view.clientWidth-14)/MB65_W));applyZoom()}}
@@ -1726,6 +1727,7 @@ function mb65ReportPreview(source,withStamp,fallback){
  for(const page of pages)page.addEventListener('click',ev=>{if(placing&&stampOn){
    placeAt(page,ev);placing=false;update();
  }});
+ if(direct){update();d.close();return mb65PrintPages(pages);}
  window.addEventListener('resize',fit);fit();update();
 }
 
@@ -1764,7 +1766,8 @@ function printFormalReport(){let el=$('invoice');let old=el.querySelector('.invo
  const allowed=role==='admin'&&!subscriberSession;
  const withStamp=allowed&&mbfsSelection?.owner===who&&mbfsSelection?.scope===tab;
  const doc=body=>'<!doctype html><html lang="'+(document.documentElement.lang||'ar')+'" dir="'+document.documentElement.dir+'"><meta charset="utf-8"><style> @page{size:A4;margin:12mm} body{font:11pt Arial,sans-serif;color:#111;margin:0} table{width:100%;border-collapse:collapse;table-layout:auto;margin:8pt 0} th,td{border:1px solid #555;padding:4pt;overflow-wrap:break-word;word-break:normal;text-align:start} th{background:#eee} th:first-child,td:first-child{min-width:55px} td{white-space:nowrap;overflow-wrap:normal} td:first-child{white-space:normal} .statement-meta p{margin:4pt 0} @media screen{body{padding:8px} table{min-width:520px}} .member-print-page{break-before:page;page-break-before:always} h2,h3,thead{break-after:avoid;page-break-after:avoid} tr{page-break-inside:avoid} .financial-last{break-before:avoid} thead{display:table-header-group} tr{break-inside:avoid} h3{break-after:avoid} .financial-last{font-weight:bold} .guest-print h2{text-align:center;font-size:16pt;margin:12pt 0}.guest-print table{min-width:0!important;table-layout:fixed;font-size:13pt;margin:12pt 0}.guest-print td,.guest-print th{padding:8pt;white-space:normal}.guest-print td:last-child{direction:ltr;text-align:end}.formal-report-head{text-align:center} .report-logo{display:block;margin:auto;width:10mm;height:10mm}.mbfs-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;margin-block:4px 8px}.mbfs-toolbar button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px;white-space:nowrap}.mbfs-toolbar button svg{height:22px;width:22px;flex:none}.mbfs-toolbar button svg [fill="#204e91"]{fill:currentColor}.mbfs-toolbar button svg [stroke="#204e91"]{stroke:currentColor}.mbfs-toolbar button[aria-pressed=true]{outline:2px solid #204e91;outline-offset:2px}.mbfs-toolbar small{opacity:.85}.mbfs-stamped{display:flex;justify-content:flex-end;margin:12px 0 0;break-inside:avoid;page-break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}.mbfs-stamped svg{height:22mm;width:22mm;display:block}.report-logo{print-color-adjust:exact;-webkit-print-color-adjust:exact} .formal-report-head .report-logo{width:28mm!important;height:28mm!important}</style><body>'+body+'</body></html>';
- if(allowed&&[1,5].includes(tab))return mb65ReportPreview(el,withStamp,legacy);
+ const direct=allowed&&tab===5&&document.body.classList.contains('webdesign')&&window.myBillsFinancialDirectPrint===true;
+ if(allowed&&[1,5].includes(tab))return mb65ReportPreview(el,withStamp,legacy,direct);
  return legacy();
  function legacy(){
  const bridge=window.NativeFiles;
@@ -1775,6 +1778,7 @@ function printFormalReport(){let el=$('invoice');let old=el.querySelector('.invo
  mbfsSetStamp(el,withStamp);
  if(typeof bridge?.printReportHtml==='function')return bridge.printReportHtml(doc(el.innerHTML));
  if(bridge)return location.href='mybills:print';
+ if(direct)return window.print();
  reportZoom135(el,allowed);
  }
 }
@@ -2939,6 +2943,71 @@ dialog.fp68dialog table th:first-child,dialog.fp68dialog table td:first-child{wi
 dialog.fp68dialog table th,dialog.fp68dialog table td{width:auto;max-width:none!important;white-space:normal!important;overflow-wrap:anywhere}
 </style>
 <!-- My Bills Pro web design 2026-12-20; base application untouched -->
+<style id="mb-auth-design">
+@media screen {
+body.webdesign.w-contrib-open > #app {display:none!important}
+body.webdesign > .w-contributor-page {box-sizing:border-box;width:min(100%,1100px);margin:auto;padding:clamp(15px,4vw,46px)!important;max-width:none!important;background:transparent!important}
+.w-contributor-page .w-contributor-grid {display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);border:1px solid var(--w-line);border-radius:20px;overflow:hidden;background:var(--w-card);box-shadow:0 16px 46px #132b4b0c}
+.w-contributor-page .w-contributor-brand {display:grid;align-content:center;justify-items:center;text-align:center;gap:12px;padding:27px;color:#fff;background:radial-gradient(circle at 0 120%,#fff2 0 29%,transparent 29.5% 32%,#fff1 32.5% 37%,transparent 37.5%),linear-gradient(135deg,var(--w-hero),var(--w-deep))}
+.w-contributor-brand .mb66-home-logo {display:block!important;width:clamp(76px,12vw,138px)!important;height:clamp(76px,12vw,138px)!important;background:#fff;border-radius:50%;overflow:hidden;margin:0!important}
+.w-contributor-brand img,.w-contributor-brand svg {display:block;width:100%;height:100%;object-fit:contain}
+.w-contributor-brand strong {font-size:13px;letter-spacing:.12em;color:#f2d8a5}
+.w-contributor-brand p {font-size:clamp(18px,2.5vw,28px);line-height:1.4;margin:0;color:white;font-weight:700}
+body.webdesign .w-contributor-page dialog.w-contributor-card[open] {position:static!important;display:block!important;box-sizing:border-box;width:100%!important;max-width:none!important;max-height:none!important;height:auto!important;margin:0!important;padding:clamp(19px,4vw,45px)!important;border:0!important;border-radius:0!important;background:var(--w-card)!important;color:var(--w-ink)!important;text-align:start;overflow:visible!important}
+body.webdesign .w-auth-title {font-size:clamp(23px,4vw,33px);line-height:1.35;margin:0 0 7px;color:inherit}
+body.webdesign .w-auth-description {font-size:14px;color:var(--w-muted);margin:0 0 23px}
+body.webdesign .w-auth-fields {display:grid;gap:13px}
+body.webdesign .w-auth-fields[hidden],body.webdesign .w-contributor-card [hidden] {display:none!important}
+body.webdesign .w-auth-fields label {display:grid;gap:5px;min-width:0;font-size:14px;font-weight:700;color:var(--w-ink);margin:0!important}
+body.webdesign .w-auth-fields :is(input:not([type=file]),.password480) {box-sizing:border-box;display:block;width:100%!important;max-width:none!important;margin:0!important}
+body.webdesign .w-auth-fields input:not([type=file]) {border:1px solid var(--w-line)!important;border-radius:9px!important;background:var(--w-paper)!important;color:var(--w-ink)!important;padding:9px 12px!important;min-height:47px!important;font-size:16px!important}
+body.webdesign .w-auth-fields .password480 input {padding-inline-end:48px!important}
+body.webdesign .w-auth-controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0!important}
+body.webdesign .w-auth-split {display:grid;gap:10px;margin-top:4px}
+body.webdesign :is(.w-contributor-card,.w-guest-card) :is(.w-auth-primary,.w-auth-secondary,.w-auth-link) {box-sizing:border-box;width:100%!important;max-width:none!important;margin:0!important;min-height:44px;padding:7px 9px;border-radius:9px!important;border:1px solid var(--w-line)!important;white-space:normal;font-size:14px;font-weight:700;font-family:inherit;line-height:1.4;background:var(--w-soft)!important;color:var(--w-ink)!important;box-shadow:none!important}
+body.webdesign :is(.w-contributor-card,.w-guest-card) .w-auth-primary {background:var(--w-forest)!important;color:white!important;border-color:transparent!important}
+body.webdesign :is(.w-contributor-card,.w-guest-card) .w-auth-link {background:transparent!important}
+body.webdesign .w-contributor-card [data-reset] {border-color:transparent!important;text-decoration:underline;text-underline-offset:3px}
+body.webdesign .w-contributor-card [data-status] {margin:12px 0;color:var(--w-muted);font-size:14px;overflow-wrap:anywhere}
+body.webdesign .w-contributor-card [data-status]:empty {margin:0}
+body.webdesign .w-contributor-card > [data-close] {margin-block-start:14px!important}
+body.webdesign #app > section.w-guest-card {box-sizing:border-box;width:min(100%,560px)!important;margin:0 auto!important;padding:clamp(18px,4vw,38px)!important}
+body.webdesign .w-guest-card .w-auth-title {margin:0 0 19px}
+body.webdesign dialog.w-preferences {padding:clamp(15px,4vw,24px);max-height:calc(100dvh - 28px);overflow:auto}
+body.webdesign .w-preferences .w-options {display:flex;gap:8px}
+body.webdesign .w-preferences button {flex:1 1 auto;min-height:44px;padding-inline:10px}
+@media (max-width:640px) {
+.w-contributor-page .w-contributor-grid {grid-template-columns:minmax(0,1fr)}
+.w-contributor-page .w-contributor-brand {padding:17px 12px;gap:5px}
+.w-contributor-brand p {font-size:17px}
+}
+}
+@media print { .w-contributor-page {display:none!important} }
+@media screen {
+body.webdesign.home120 #app.w-dashboard {justify-content:flex-start;gap:12px}
+body.webdesign #app.w-dashboard .homebrand462 > .mb66-home-logo {background:transparent!important;border-radius:0!important}
+body.webdesign #app.w-dashboard .homebrand462 > .mb66-home-logo img {display:block;width:100%;height:100%;object-fit:contain;clip-path:circle(47.7% at 50.9% 50%)}
+body.webdesign #app.w-dashboard .home-exit {width:100%!important;text-align:end;margin:0 auto 10px!important}
+body.webdesign #app.w-dashboard .home-exit button {display:inline-flex!important;align-items:center;justify-content:center;gap:9px;width:min(100%,190px)!important;min-height:48px!important;padding:8px 18px!important;margin:0!important;border:1px solid var(--w-line)!important;border-radius:10px!important;background:var(--w-card)!important;color:var(--w-ink)!important;font-size:16px!important;font-weight:700;box-shadow:none}
+body.webdesign #app.w-dashboard .home-exit button:hover {background:var(--w-soft)!important}
+body.webdesign #app.w-dashboard .home-exit svg {width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html[dir=rtl] body.webdesign #app.w-dashboard .home-exit svg {transform:scaleX(-1)}
+}
+@media screen {
+body.webdesign .w-contributor-page .w-contributor-brand {padding:27px!important}
+}
+@media screen and (max-width:640px) {
+body.webdesign .w-contributor-page .w-contributor-brand {padding:16px 12px!important}
+}
+@media screen {
+body.webdesign #app .w-fin-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:min(100%,420px);margin:13px auto 1px}
+body.webdesign #app .w-fin-actions button {display:block;box-sizing:border-box;width:100%!important;max-width:none!important;min-height:44px!important;height:100%;margin:0!important;padding:6px 8px!important;border-radius:9px!important;border:1px solid transparent!important;box-shadow:none!important;white-space:normal;font-size:14px!important;font-weight:700;line-height:1.4}
+body.webdesign #app .w-fin-actions .w-fin-print {background:var(--w-card)!important;color:var(--w-ink)!important;border-color:var(--w-line)!important}
+body.webdesign #app .w-fin-actions .w-fin-print:hover {background:var(--w-soft)!important}
+}
+
+body.webdesign #app .login444 > [hidden]{display:none!important}
+</style>
 <style id="mb-web-design-release">
 @media screen{
 :root{--w-ink:#162f32;--w-muted:#526866;--w-forest:#143d37;--w-deep:#0a2926;--w-accent:#255349;--w-gold:#d7bb84;--w-paper:#f6f7f3;--w-line:#dbe5df;--w-card:#fff;--w-soft:#e4efe8;--w-hero:#174943;--w-width:216px}
@@ -3194,6 +3263,14 @@ body.webdesign .w-chart-slot bdi{white-space:nowrap}
     const pass=login.querySelector('.password480');
     const submit=button(tr('متابعة','Continue'),'w-submit',()=>actions[Number(select.value)]?.[0].click());
     pass?.after(submit);
+    const recover=login.querySelector('button[onclick*="passwordRecovery"]');
+    const updateAccountType=()=>{
+      const selected=actions[Number(select.value)]?.[0];
+      const separate=selected===contributor||selected?.getAttribute('onclick')==='guestLogin1104()';
+      for(const f of [user,pass,recover])if(f)f.hidden=!!separate;
+    };
+    select.addEventListener('change',updateAccountType);
+    updateAccountType();
     for(const recover of login.querySelectorAll('button[onclick*="passwordRecovery"]'))recover.classList.add('w-recover');
     if(v)pane.append(v);
   }
@@ -3238,15 +3315,132 @@ body.webdesign .w-chart-slot bdi{white-space:nowrap}
       actions.before(fold);fold.append(actions);
     }
   }
+  const contributorHash='#contributor';
+  let contributorPage=null, closingFromHistory=false;
+  function localizeContributor(){
+    if(!contributorPage)return;
+    for(const [el,ar,en] of contributorPage.words)el.textContent=tr(ar,en);
+    contributorPage.labelClose();
+  }
+  function readContributorRoute(){
+    if(location.hash===contributorHash && !role&&!subscriberSession){
+      if(!contributorPage)openContributor57();
+    }else if(contributorPage){
+      closingFromHistory=true;
+      contributorPage.dialog.close();
+    }
+  }
+  window.mountWebContributor=(d,initial)=>{
+    const fromMain=location.hash!==contributorHash&&!initial;
+    if(location.hash!==contributorHash){
+      const state={...history.state,wContributorFromMain:fromMain};
+      if(fromMain)history.pushState(state,'',contributorHash);
+      else history.replaceState(state,'',contributorHash);
+    }
+    const words=[];
+    const word=(el,ar,en)=>{words.push([el,ar,en]);return el};
+    const page=make('main','w-contributor-page');
+    const grid=make('div','w-contributor-grid');
+    const brand=make('div','w-contributor-brand loginbrand');
+    const mark=make('span','mb66-home-logo');mark.setAttribute('aria-hidden','true');mb66Logo(mark);
+    brand.append(mark,make('strong','','MY BILLS PRO'),word(make('p'),'بوابة المساهمين','Contributor portal'));
+    const title=word(make('h1','w-auth-title'),'دخول مساهم','Contributor sign-in');
+    title.id='w-contributor-title';title.tabIndex=-1;d.querySelector('h2').replaceWith(title);
+    d.classList.remove('billchoice');d.classList.add('w-contributor-card');
+    d.removeAttribute('aria-label');d.setAttribute('aria-labelledby',title.id);
+    page.setAttribute('aria-labelledby',title.id);
+    word(d.querySelector(':scope > p'),'حساب مستقل للمساهم، لا يلزم ربطه بمشترك.','Use your independent contributor account. No subscriber link is required.').classList.add('w-auth-description');
+    const form=d.querySelector('form');form.classList.add('w-auth-fields');
+    for(const [input,ar,en] of [[d.querySelector('[data-email]'),'البريد الإلكتروني','Email'],[d.querySelector('[data-password]'),'كلمة المرور','Password']]){
+      const label=input.closest('label'), name=word(make('span'),ar,en);label.replaceChildren(name,input);
+    }
+    const actions=d.querySelector('.contributorActions57');actions.classList.remove('contributorActions57');
+    const primary=word(actions.querySelector('[type=submit]'),'دخول','Sign in');
+    primary.classList.add('w-auth-primary');
+    const approve=word(d.querySelector('[data-approval]'),'موافقة الإدارة','Request approval');
+    const reset=word(d.querySelector('[data-reset]'),'استعادة كلمة المرور','Reset password');
+    approve.classList.add('w-auth-secondary');reset.classList.add('w-auth-link');
+    const other=make('div','w-auth-controls');other.append(approve,reset);
+    actions.classList.add('w-auth-split');actions.append(other);
+    const close=d.querySelector('[data-close]');close.classList.add('w-auth-link');
+    const labelClose=()=>close.textContent=d.querySelector('[data-account]').hidden?tr('العودة إلى تسجيل الدخول','Back to sign-in'):tr('خروج','Sign out');
+    const observer=new MutationObserver(labelClose);observer.observe(d.querySelector('[data-account]'),{attributes:true,attributeFilter:['hidden']});
+    const legacyClose=d.onclose;
+    d.onclose=()=>{
+      observer.disconnect();legacyClose?.();page.remove();
+      contributorPage=null;root.classList.remove('w-contrib-open');app.inert=false;
+      if(!closingFromHistory&&location.hash===contributorHash){
+        if(history.state?.wContributorFromMain)history.back();
+        else history.replaceState(null,'',location.pathname+location.search);
+      }
+      closingFromHistory=false;
+      app.querySelector('.w-submit')?.focus({preventScroll:true});
+    };
+    contributorPage={dialog:d,words,labelClose};
+    localizeContributor();
+    grid.append(brand,d);page.append(grid);header.after(page);
+    root.classList.add('w-contrib-open');app.inert=true;d.show();
+    window.scrollTo(0,0);title.focus({preventScroll:true});
+  };
+  function dressGuest(){
+    const user=app.querySelector('#guestUser107'), pass=app.querySelector('#guestPass107');
+    if(!user||!pass)return;
+    const card=user.closest('section');
+    if(card.classList.contains('w-guest-card'))return;
+    const logout=card.querySelector('button[onclick="logout()"]');
+    const submit=card.querySelector('button[onclick="guestEnter107()"]');
+    const register=card.querySelector('button[onclick="guestEnter107(true)"]');
+    const pwd=pass.closest('.password480');
+    if(!logout||!submit||!register||!pwd)return;
+    card.classList.add('w-guest-card');
+    const h=make('h1','w-auth-title',tr('دخول الزائر','Guest sign-in'));card.querySelector('h2')?.replaceWith(h);
+    const fields=make('div','w-auth-fields');
+    function label(name,id,field){
+      const el=make('label');el.htmlFor=id;el.append(make('span','',name),field);fields.append(el);
+    }
+    user.removeAttribute('placeholder');pass.removeAttribute('placeholder');
+    const name=user.parentNode;name.insertBefore(fields,user);
+    label(tr('اسم المستخدم','Username'),user.id,user);
+    // Keep the password reveal button outside the label's interactive content.
+    const passGroup=make('div','w-guest-password');
+    const passLabel=make('label','',tr('كلمة المرور','Password'));passLabel.htmlFor=pass.id;
+    passGroup.append(passLabel,pwd);fields.append(passGroup);
+    submit.classList.add('w-auth-primary');register.classList.add('w-auth-secondary');logout.classList.add('w-auth-link');
+    const buttons=make('div','w-auth-controls');buttons.append(register,logout);fields.append(submit,buttons);
+  }
+  function dressFinancialPrint(){
+    if(role!=='admin'||subscriberSession||tab!==5)return;
+    for(const preview of app.querySelectorAll('button[onclick]')){
+      const command=preview.getAttribute('onclick');
+      if(!/^(finPreview\((?:0|1|4)\)|rangeMemberPreview\(\))$/.test(command)||preview.closest('.w-fin-actions'))continue;
+      const row=make('div','w-fin-actions');
+      const print=button(tr('طباعة','Print'),'w-fin-print',()=>{
+        if(role!=='admin'||subscriberSession||tab!==5)return;
+        const prior=window.myBillsFinancialDirectPrint;
+        window.myBillsFinancialDirectPrint=true;
+        try{preview.click();}finally{window.myBillsFinancialDirectPrint=prior;}
+      });
+      preview.before(row);row.append(preview,print);
+    }
+  }
+
   let sourceRender=render;
   function apply(){
     paint();
     const login=app.querySelector('section.login444');
     dressLogin(login);
+    dressGuest();
+    dressFinancialPrint();
+    localizeContributor();
     const rail=navigation();overview();top(rail);
+    const exit=app.querySelector('.home-exit button[onclick="logout()"]');
+    if(exit&&!exit.querySelector('svg'))exit.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m10-9h6a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-6"/></svg>');
   }
   render=function(...args){const result=sourceRender.apply(this,args);apply();return result;};
   apply();
+  window.addEventListener('popstate',readContributorRoute);
+  window.addEventListener('hashchange',readContributorRoute);
+  readContributorRoute();
   document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&app.querySelector('.w-rail.is-open')){app.querySelector('.w-rail').classList.remove('is-open');const b=header.querySelector('.w-mobile-menu');b?.setAttribute('aria-expanded','false');b?.focus();}});
 })();
 
